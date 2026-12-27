@@ -5,10 +5,18 @@
 use std::collections::VecDeque;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PermitState { Available = 1, AtCapacity = 0, Overcommitted = -1 }
+pub enum PermitState {
+    Available = 1,
+    AtCapacity = 0,
+    Overcommitted = -1,
+}
 
 #[derive(Debug, Clone)]
-pub struct Permit { pub id: u64, pub kernel: String, pub priority: i8 }
+pub struct Permit {
+    pub id: u64,
+    pub kernel: String,
+    pub priority: i8,
+}
 
 pub struct TernarySemaphore {
     max_permits: usize,
@@ -20,13 +28,23 @@ pub struct TernarySemaphore {
 
 impl TernarySemaphore {
     pub fn new(max_permits: usize) -> Self {
-        Self { max_permits, active: 0, wait_queue: VecDeque::new(), issued: 0, released: 0 }
+        Self {
+            max_permits,
+            active: 0,
+            wait_queue: VecDeque::new(),
+            issued: 0,
+            released: 0,
+        }
     }
 
     pub fn state(&self) -> PermitState {
-        if self.active < self.max_permits { PermitState::Available }
-        else if self.active == self.max_permits { PermitState::AtCapacity }
-        else { PermitState::Overcommitted }
+        if self.active < self.max_permits {
+            PermitState::Available
+        } else if self.active == self.max_permits {
+            PermitState::AtCapacity
+        } else {
+            PermitState::Overcommitted
+        }
     }
 
     pub fn try_acquire(&mut self, kernel: &str, priority: i8) -> Option<u64> {
@@ -35,7 +53,11 @@ impl TernarySemaphore {
             self.issued += 1;
             Some(self.issued)
         } else {
-            self.wait_queue.push_back(Permit { id: self.issued + self.wait_queue.len() as u64 + 1, kernel: kernel.into(), priority });
+            self.wait_queue.push_back(Permit {
+                id: self.issued + self.wait_queue.len() as u64 + 1,
+                kernel: kernel.into(),
+                priority,
+            });
             None
         }
     }
@@ -64,8 +86,12 @@ impl TernarySemaphore {
         let mut admitted = Vec::new();
         while self.active < self.max_permits {
             // Find highest priority
-            let best = self.wait_queue.iter().enumerate()
-                .max_by_key(|(_, p)| p.priority).map(|(i, _)| i);
+            let best = self
+                .wait_queue
+                .iter()
+                .enumerate()
+                .max_by_key(|(_, p)| p.priority)
+                .map(|(i, _)| i);
             match best {
                 Some(idx) => {
                     let permit = self.wait_queue.remove(idx).unwrap();
@@ -78,10 +104,18 @@ impl TernarySemaphore {
         admitted
     }
 
-    pub fn active_count(&self) -> usize { self.active }
-    pub fn waiting_count(&self) -> usize { self.wait_queue.len() }
-    pub fn utilization(&self) -> f64 { self.active as f64 / self.max_permits.max(1) as f64 }
-    pub fn issued(&self) -> u64 { self.issued }
+    pub fn active_count(&self) -> usize {
+        self.active
+    }
+    pub fn waiting_count(&self) -> usize {
+        self.wait_queue.len()
+    }
+    pub fn utilization(&self) -> f64 {
+        self.active as f64 / self.max_permits.max(1) as f64
+    }
+    pub fn issued(&self) -> u64 {
+        self.issued
+    }
 }
 
 #[cfg(test)]
@@ -126,7 +160,7 @@ mod tests {
         sem.force_acquire("a"); // now full
         sem.try_acquire("low", -1); // queued
         sem.try_acquire("high", 1); // queued
-        // Release auto-admits highest priority from queue
+                                    // Release auto-admits highest priority from queue
         let next = sem.release();
         assert!(next.is_some()); // auto-admitted from queue
         assert_eq!(sem.active_count(), 1);
