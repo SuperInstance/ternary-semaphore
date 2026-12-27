@@ -45,6 +45,10 @@ else:
     return None
 ```
 
+**`acquire_or_queue(kernel, priority)`** does the same and returns
+`Acquire::Granted(id)` or `Acquire::Queued(id)`, so a queued caller can
+recognise its permit when `release()` returns it. Ids are never reused.
+
 **`force_acquire(kernel)`:**
 
 ```
@@ -57,7 +61,7 @@ return permit_id
 ```
 active -= 1
 if active < max_permits and queue not empty:
-    dequeue highest priority → auto-admit
+    dequeue highest priority (earliest among equals) → auto-admit
     return Some(admitted_permit)
 return None
 ```
@@ -97,7 +101,7 @@ let mut sem = TernarySemaphore::new(4);
 
 assert_eq!(sem.state(), PermitState::Available);
 
-let id = sem.try_acquire("matmul", priority: 0);
+let id = sem.try_acquire("matmul", 0);
 assert!(id.is_some());
 assert_eq!(sem.active_count(), 1);
 
@@ -120,6 +124,7 @@ assert!(next.is_some()); // auto-admitted high-priority waiter
 | `new(max_permits)` | `Self` | Initialize with capacity |
 | `state()` | `PermitState` | Current: Available / AtCapacity / Overcommitted |
 | `try_acquire(kernel, priority)` | `Option<u64>` | Acquire if available, else queue |
+| `acquire_or_queue(kernel, priority)` | `Acquire` | Like `try_acquire`, with the id either way |
 | `force_acquire(kernel)` | `u64` | Acquire unconditionally (may overcommit) |
 | `release()` | `Option<Permit>` | Free a permit; auto-admit next from queue |
 | `drain_queue()` | `Vec<Permit>` | Admit all possible queued permits |
@@ -133,7 +138,7 @@ assert!(next.is_some()); // auto-admitted high-priority waiter
 pub struct Permit {
     pub id: u64,
     pub kernel: String,
-    pub priority: i8,  // -1, 0, +1
+    pub priority: i8,  // higher is admitted first
 }
 ```
 
